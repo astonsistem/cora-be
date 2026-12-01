@@ -1,4 +1,5 @@
 import uuid
+from datetime import date, datetime, time, timedelta
 
 from sqlalchemy import false, func, or_, select
 from sqlalchemy.orm import Session
@@ -51,8 +52,14 @@ class CustomerService(CrudService[Customers]):
         status: str | None = None,
         branch_id: uuid.UUID | None = None,
         deleted: bool = False,
+        date_from: date | None = None,
+        date_to: date | None = None,
     ):
         query = self._scope(select(Customers))
+        if date_from:
+            query = query.where(Customers.created_at >= datetime.combine(date_from, time.min))
+        if date_to:
+            query = query.where(Customers.created_at < datetime.combine(date_to + timedelta(days=1), time.min))
         query = query.where(Customers.deleted_at.isnot(None) if deleted else Customers.deleted_at.is_(None))
         if branch_id:
             query = query.where(Customers.branch_id == branch_id)
@@ -90,8 +97,10 @@ class CustomerService(CrudService[Customers]):
         status: str | None = None,
         branch_id: uuid.UUID | None = None,
         deleted: bool = False,
+        date_from: date | None = None,
+        date_to: date | None = None,
     ) -> list[Customers]:
-        query = self._filtered(q, status, branch_id, deleted)
+        query = self._filtered(q, status, branch_id, deleted, date_from, date_to)
         if deleted:
             order = (Customers.deleted_at.desc(), Customers.name_search, Customers.customer_id)
         else:
@@ -105,8 +114,10 @@ class CustomerService(CrudService[Customers]):
         status: str | None = None,
         branch_id: uuid.UUID | None = None,
         deleted: bool = False,
+        date_from: date | None = None,
+        date_to: date | None = None,
     ) -> int:
-        subquery = self._filtered(q, status, branch_id, deleted).subquery()
+        subquery = self._filtered(q, status, branch_id, deleted, date_from, date_to).subquery()
         return self.db.scalar(select(func.count()).select_from(subquery)) or 0
 
     def find_duplicate(

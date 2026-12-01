@@ -1,4 +1,5 @@
 import uuid
+from datetime import date
 
 from fastapi import BackgroundTasks, Depends, Query, Response, status
 
@@ -62,15 +63,19 @@ def list_customers(
     q: str | None = None,
     customer_status: str | None = Query(default=None, alias="status", pattern="^(posted|pending)$"),
     branch_id: uuid.UUID | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
     skip: int = 0,
     limit: int = 50,
     response: Response = None,
     service: CustomerService = Depends(get_customer_service),
 ):
     response.headers["X-Total-Count"] = str(
-        service.count_all(q=q, status=customer_status, branch_id=branch_id)
+        service.count_all(q=q, status=customer_status, branch_id=branch_id, date_from=date_from, date_to=date_to)
     )
-    return service.get_all(skip=skip, limit=limit, q=q, status=customer_status, branch_id=branch_id)
+    return service.get_all(
+        skip=skip, limit=limit, q=q, status=customer_status, branch_id=branch_id, date_from=date_from, date_to=date_to
+    )
 
 @router.get("/deleted", response_model=list[CustomerResponse], dependencies=[Depends(admin_only)])
 def list_deleted_customers(

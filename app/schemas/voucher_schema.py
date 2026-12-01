@@ -14,7 +14,6 @@ class VoucherBase(BaseModel):
     date_started: date
     date_expired: date
     branch_ids: list[uuid.UUID] | None = None
-    design: dict | None = None
 
     @model_validator(mode="after")
     def _check_range(self):
@@ -26,6 +25,7 @@ class VoucherBase(BaseModel):
 class VoucherCreate(VoucherBase):
     company_id: uuid.UUID | None = None
     code: str | None = Field(default=None, min_length=3, max_length=40)
+    design: dict | None = None
 
 
 class VoucherDesignUpdate(BaseModel):
@@ -63,6 +63,10 @@ class VoucherResponse(VoucherBase):
     @property
     def remaining(self) -> int:
         return max(self.quota_voucher - self.used_count, 0)
+
+
+class VoucherDetail(VoucherResponse):
+    design: dict | None = None
 
 
 class ClaimRecord(BaseModel):

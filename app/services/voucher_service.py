@@ -3,7 +3,7 @@ from datetime import date, datetime
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 
 from app.exceptions import BadRequestError, ConflictError, NotFoundError
 from app.models.branches import Branches
@@ -109,8 +109,12 @@ class VoucherService:
             query = query.where(Vouchers.company_id == company_id)
         return query
 
-    def get_all(self, skip: int = 0, limit: int = 100, status=None, company_id=None) -> list[Vouchers]:
+    def get_all(
+        self, skip: int = 0, limit: int = 100, status=None, company_id=None, include_design: bool = False
+    ) -> list[Vouchers]:
         query = self._list_query(status, company_id).order_by(Vouchers.created_at.desc())
+        if not include_design:
+            query = query.options(defer(Vouchers.design))
         return list(self.db.scalars(query.offset(skip).limit(limit)))
 
     def count_all(self, status=None, company_id=None) -> int:
@@ -125,7 +129,11 @@ class VoucherService:
         return query
 
     def get_archived(self, skip: int = 0, limit: int = 100, search: str | None = None) -> list[Vouchers]:
-        query = self._archived_query(search).order_by(Vouchers.archived_at.desc(), Vouchers.voucher_name)
+        query = (
+            self._archived_query(search)
+            .order_by(Vouchers.archived_at.desc(), Vouchers.voucher_name)
+            .options(defer(Vouchers.design))
+        )
         return list(self.db.scalars(query.offset(skip).limit(limit)))
 
     def count_archived(self, search: str | None = None) -> int:
