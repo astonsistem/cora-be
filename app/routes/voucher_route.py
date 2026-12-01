@@ -6,16 +6,23 @@ from app.core.response.envelope import ApiRouter
 from app.dependencies import get_activity_logger, get_voucher_service
 from app.middleware.auth_middleware import admin_only, manager_only
 from app.models.voucher import VoucherStatus
-from app.schemas.voucher_schema import VoucherCreate, VoucherDesignUpdate, VoucherResponse, VoucherUpdate
+from app.schemas.voucher_schema import (
+    VoucherCreate,
+    VoucherDesignUpdate,
+    VoucherDetail,
+    VoucherResponse,
+    VoucherUpdate,
+)
 from app.services.activity_logger import Action, ActivityLogger, Module
 from app.services.voucher_service import VoucherService
 
 router = ApiRouter(prefix="/vouchers", tags=["Voucher"])
 
-@router.get("/", response_model=list[VoucherResponse], dependencies=[Depends(manager_only)])
+@router.get("/", response_model=None, dependencies=[Depends(manager_only)])
 def list_vouchers(
     voucher_status: VoucherStatus | None = None,
     company_id: uuid.UUID | None = None,
+    include_design: bool = False,
     skip: int = 0,
     limit: int = 100,
     response: Response = None,
@@ -23,7 +30,11 @@ def list_vouchers(
 ):
     status_value = voucher_status.value if voucher_status else None
     response.headers["X-Total-Count"] = str(service.count_all(status_value, company_id))
-    return service.get_all(skip=skip, limit=limit, status=status_value, company_id=company_id)
+    vouchers = service.get_all(
+        skip=skip, limit=limit, status=status_value, company_id=company_id, include_design=include_design
+    )
+    schema = VoucherDetail if include_design else VoucherResponse
+    return [schema.model_validate(voucher) for voucher in vouchers]
 
 @router.get("/archived", response_model=list[VoucherResponse], dependencies=[Depends(manager_only)])
 def list_archived_vouchers(
@@ -38,7 +49,7 @@ def list_archived_vouchers(
 
 @router.post(
     "/",
-    response_model=VoucherResponse,
+    response_model=VoucherDetail,
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(admin_only)],
 )
@@ -51,11 +62,11 @@ def create_voucher(
     activity.record(Action.create, Module.voucher, f'Membuat voucher "{voucher.voucher_name}"')
     return voucher
 
-@router.get("/{voucher_id}", response_model=VoucherResponse, dependencies=[Depends(manager_only)])
+@router.get("/{voucher_id}", response_model=VoucherDetail, dependencies=[Depends(manager_only)])
 def get_voucher(voucher_id: uuid.UUID, service: VoucherService = Depends(get_voucher_service)):
     return service.get_or_404(voucher_id)
 
-@router.patch("/{voucher_id}", response_model=VoucherResponse, dependencies=[Depends(admin_only)])
+@router.patch("/{voucher_id}", response_model=VoucherDetail, dependencies=[Depends(admin_only)])
 def update_voucher(
     voucher_id: uuid.UUID,
     data: VoucherUpdate,
@@ -66,7 +77,7 @@ def update_voucher(
     activity.record(Action.update, Module.voucher, f'Mengubah voucher "{voucher.voucher_name}"')
     return voucher
 
-@router.patch("/{voucher_id}/design", response_model=VoucherResponse, dependencies=[Depends(admin_only)])
+@router.patch("/{voucher_id}/design", response_model=VoucherDetail, dependencies=[Depends(admin_only)])
 def update_voucher_design(
     voucher_id: uuid.UUID,
     data: VoucherDesignUpdate,
@@ -77,7 +88,7 @@ def update_voucher_design(
     activity.record(Action.update, Module.voucher, f'Mengubah desain voucher "{voucher.voucher_name}"')
     return voucher
 
-@router.post("/{voucher_id}/archive", response_model=VoucherResponse, dependencies=[Depends(admin_only)])
+@router.post("/{voucher_id}/archive", response_model=VoucherDetail, dependencies=[Depends(admin_only)])
 def archive_voucher(
     voucher_id: uuid.UUID,
     service: VoucherService = Depends(get_voucher_service),
@@ -87,7 +98,7 @@ def archive_voucher(
     activity.record(Action.update, Module.voucher, f'Mengarsipkan voucher "{voucher.voucher_name}"')
     return voucher
 
-@router.post("/{voucher_id}/unarchive", response_model=VoucherResponse, dependencies=[Depends(admin_only)])
+@router.post("/{voucher_id}/unarchive", response_model=VoucherDetail, dependencies=[Depends(admin_only)])
 def unarchive_voucher(
     voucher_id: uuid.UUID,
     service: VoucherService = Depends(get_voucher_service),
