@@ -21,6 +21,7 @@ from app.services.customer_service import CustomerService
 from app.services.customer_sync_service import CustomerSyncService, SyncState
 from app.services.customer_visit_service import CustomerVisitService
 from app.services.report_service import ReportService
+from app.services.faq_service import FaqService
 from app.services.source_service import SourceService
 from app.services.user_service import UserService
 from app.services.visit_stats_service import VisitStatsService
@@ -56,6 +57,9 @@ def get_company_service(db: Session = Depends(get_db)) -> CompanyService:
 
 def get_source_service(db: Session = Depends(get_db)) -> SourceService:
     return SourceService(db)
+
+def get_faq_service(db: Session = Depends(get_db)) -> FaqService:
+    return FaqService(db)
 
 def get_user_service(db: Session = Depends(get_db)) -> UserService:
     return UserService(db)
