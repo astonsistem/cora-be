@@ -1,8 +1,7 @@
 import uuid
 from datetime import date
-from typing import Literal
 
-from fastapi import Depends, Query, Response, status
+from fastapi import Depends, Response, status
 
 from app.core.response.envelope import ApiRouter
 from app.dependencies import get_activity_logger, get_customer_visit_service
@@ -16,7 +15,6 @@ from app.schemas.customer_visit_schema import (
 from app.services import asis_post_service
 from app.services.activity_logger import Action, ActivityLogger, Module
 from app.services.customer_visit_service import CustomerVisitService
-from app.services.visit_filters import VisitFilters
 
 router = ApiRouter(prefix="/customer-visits", tags=["Customer Visit"])
 
@@ -25,24 +23,15 @@ def list_visits(
     user_id: uuid.UUID | None = None,
     date_from: date | None = None,
     date_to: date | None = None,
-    q: str | None = None,
-    source_id: uuid.UUID | None = None,
-    company_id: uuid.UUID | None = None,
-    category_id: uuid.UUID | None = None,
-    posted: bool | None = None,
-    branch_set: Literal["set", "unset"] | None = None,
-    skip: int = Query(0, ge=0),
-    limit: int = Query(100, ge=1, le=200),
+    skip: int = 0,
+    limit: int = 100,
     response: Response = None,
     service: CustomerVisitService = Depends(get_customer_visit_service),
 ):
-    filters = VisitFilters(q, source_id, company_id, category_id, posted, branch_set)
     response.headers["X-Total-Count"] = str(
-        service.count_all(user_id=user_id, date_from=date_from, date_to=date_to, filters=filters)
+        service.count_all(user_id=user_id, date_from=date_from, date_to=date_to)
     )
-    return service.get_all(
-        skip=skip, limit=limit, user_id=user_id, date_from=date_from, date_to=date_to, filters=filters
-    )
+    return service.get_all(skip=skip, limit=limit, user_id=user_id, date_from=date_from, date_to=date_to)
 
 @router.get("/summary", response_model=CustomerVisitSummary)
 def visit_summary(

@@ -12,7 +12,6 @@ from app.schemas.customer_visit_schema import CustomerVisitCreate
 from app.services.base_service import CrudService
 from app.services.category_guard import CategoryGuard
 from app.services.customer_service import CustomerService
-from app.services.visit_filters import VisitFilters
 from app.services.visit_period import VisitPeriod
 from app.services.visit_scope import VisitScope
 
@@ -45,13 +44,10 @@ class CustomerVisitService(CrudService[CustomerVisits]):
         user_id: uuid.UUID | None = None,
         date_from: date | None = None,
         date_to: date | None = None,
-        filters: VisitFilters | None = None,
     ):
         query = self.scope.apply(select(CustomerVisits))
         if user_id:
             query = query.where(CustomerVisits.user_id == user_id)
-        if filters:
-            query = filters.apply(query)
         return self._in_period(query, date_from, date_to)
 
     def get_all(
@@ -61,11 +57,8 @@ class CustomerVisitService(CrudService[CustomerVisits]):
         user_id: uuid.UUID | None = None,
         date_from: date | None = None,
         date_to: date | None = None,
-        filters: VisitFilters | None = None,
     ) -> list[CustomerVisits]:
-        query = self._filtered(user_id, date_from, date_to, filters).order_by(
-            CustomerVisits.posted_at.desc(), CustomerVisits.visit_id
-        )
+        query = self._filtered(user_id, date_from, date_to).order_by(CustomerVisits.posted_at.desc())
         return list(self.db.scalars(query.offset(skip).limit(limit)))
 
     def count_all(
@@ -73,9 +66,8 @@ class CustomerVisitService(CrudService[CustomerVisits]):
         user_id: uuid.UUID | None = None,
         date_from: date | None = None,
         date_to: date | None = None,
-        filters: VisitFilters | None = None,
     ) -> int:
-        subquery = self._filtered(user_id, date_from, date_to, filters).subquery()
+        subquery = self._filtered(user_id, date_from, date_to).subquery()
         return self.db.scalar(select(func.count()).select_from(subquery)) or 0
 
     def get_summary(self, date_from: date | None = None, date_to: date | None = None) -> dict:

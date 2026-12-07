@@ -105,7 +105,7 @@ class CustomerService(CrudService[Customers]):
             order = (Customers.deleted_at.desc(), Customers.name_search, Customers.customer_id)
         else:
             order = (Customers.asis_partner_id.is_(None).desc(), Customers.name_search, Customers.customer_id)
-        query = query.order_by(*order).offset(skip).limit(min(max(limit, 1), 600))
+        query = query.order_by(*order).offset(skip).limit(min(max(limit, 1), 200))
         return list(self.db.scalars(query))
 
     def count_all(
